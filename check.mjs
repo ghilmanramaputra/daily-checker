@@ -83,7 +83,8 @@ function era(p, name) {
     old = o && !r; reissue = r && !o;
   }
   if (old && E.old) return { label: E.old.label, tag: "jp" };
-  if (reissue && E.reissue) return { label: E.reissue.label, tag: "repeat" };
+  // reissue.tag is a flag the owner chose; it is shown in every kind of notification
+  if (reissue && E.reissue) return { label: E.reissue.label, tag: E.reissue.tag || "repeat", flag: !!E.reissue.tag };
   return { label: E.unknownLabel || "", tag: "grey_question" };
 }
 const withLabel = (text, e) => (e.label ? `${text} ${e.label}` : text);
@@ -411,7 +412,7 @@ async function checkOnce() {
     await notify({
       title: `${withLabel(`TERMURAH | ${p.name}`, e)}: ${rp(low.price, rate)}`,
       message: lines(low.name, `Termurah sebelumnya: ${rp(prev.price, rate)}`, rateLine(rate)),
-      url: low.url, image: low.thumb, tags: ["moneybag"], priority: 5,
+      url: low.url, image: low.thumb, tags: e.flag ? [e.tag, "moneybag"] : ["moneybag"], priority: 5,
     });
   }
 
@@ -426,7 +427,7 @@ async function checkOnce() {
       await notify({
         title: `${withLabel(`RANGKUMAN PAGI | ${p.name} termurah`, e)}: ${rp(low.price, rate)}`,
         message: lines(low.name, rateLine(rate)),
-        url: low.url, image: low.thumb, tags: ["sunrise"], priority: 3,
+        url: low.url, image: low.thumb, tags: e.flag ? [e.tag, "sunrise"] : ["sunrise"], priority: 3,
       });
     }
     console.log("Rangkuman pagi dikirim.");
