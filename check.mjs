@@ -48,23 +48,19 @@ if (process.env.GITHUB_ACTIONS) {
   for (const p of PRODUCTS) for (const v of [p.name, ...p.keywords, ...p.mustMatch]) if (v && v.length > 3) console.log(`::add-mask::${v}`);
 }
 
-function isTarget(p, name) {
-  const n = norm(name);
-  if (p.exclude.some((x) => n.includes(x))) return false;
-  return p.mustMatch.some((m) => n.includes(m));
-}
-
-// Lane TERMURAH only looks at the complete item, so loose bits never count as "cheapest".
-// lowKeep phrases are removed before lowExclude is applied (an item "with extras" stays in).
+// Both lanes only report the complete car, never loose bits (bodies, stickers, parts, goods).
+// lowKeep phrases are removed before lowExclude is applied (a car "with extras" stays in).
 // A title with lowPartWord counts as a part unless it also has lowWholeWord.
-function isLowTarget(p, it) {
-  if (!(it.price > 0) || !isTarget(p, it.name)) return false;
-  let n = norm(it.name);
+function isTarget(p, name) {
+  let n = norm(name);
+  if (p.exclude.some((x) => n.includes(x))) return false;
+  if (!p.mustMatch.some((m) => n.includes(m))) return false;
   for (const k of p.lowKeep) n = n.split(k).join("");
   if (p.lowExclude.some((x) => n.includes(x))) return false;
   if (p.lowPart && n.includes(p.lowPart) && !(p.lowWhole && n.includes(p.lowWhole))) return false;
   return true;
 }
+const isLowTarget = (p, it) => it.price > 0 && isTarget(p, it.name);
 
 // ---------- edition label (shown in the notification, never filters anything) ----------
 // Special editions (era.variants: item numbers or words) come first. Then item numbers of the
