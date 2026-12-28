@@ -71,18 +71,20 @@ function era(p, name) {
   if (!E) return { label: "", tag: "new" };
   const n = (name || "").normalize("NFKC");
   const any = (xs) => (xs || []).some((c) => n.includes(c));
-  for (const v of E.variants || []) if (any(v.codes) || any(v.words)) return { label: v.label, tag: v.tag || "star" };
+  for (const v of E.variants || []) if (any(v.codes) || any(v.words)) return { label: v.label, tag: v.tag || "star", jp: true };
   const hasOld = any(E.old && E.old.codes), hasNew = any(E.reissue && E.reissue.codes);
   let old = hasOld && !hasNew, reissue = hasNew && !hasOld;
   if (!hasOld && !hasNew) {
     const o = /当時物|当時もの/.test(n), r = /再販|復刻/.test(n);
     old = o && !r; reissue = r && !o;
   }
-  if (old && E.old) return { label: E.old.label, tag: "jp" };
+  if (old && E.old) return { label: E.old.label, tag: "jp", jp: true };
   // reissue.tag is a flag the owner chose; it is shown in every kind of notification
   if (reissue && E.reissue) return { label: E.reissue.label, tag: E.reissue.tag || "repeat", flag: !!E.reissue.tag };
   return { label: E.unknownLabel || "", tag: "grey_question" };
 }
+// Only listings confirmed Japanese (special edition, original item number or 当時物) are notified.
+const isJapan = (p, name) => !!era(p, name).jp;
 const withLabel = (text, e) => (e.label ? `${text} ${e.label}` : text);
 
 // ---------- DPoP token (ES256 JWT that Mercari's API requires) ----------
@@ -153,8 +155,9 @@ async function collectLow(p) {
       await sleep(300);
       const hits = items.filter((it) => isLowTarget(p, it));
       if (hits.length) {
-        const min = hits.reduce((a, b) => (b.price < a.price ? b : a));
-        if (!best || min.price < best.price) best = min;
+        const japan = hits.filter((it) => isJapan(p, it.name));
+        const min = japan.length ? japan.reduce((a, b) => (b.price < a.price ? b : a)) : null;
+        if (min && (!best || min.price < best.price)) best = min;
         break;
       }
       if (!next) break;
@@ -398,8 +401,10 @@ async function checkOnce() {
 
   // Lane BARU
   for (const n of fresh) {
+    const key = n.keys.find((k) => isJapan(productOf(k), n.name));
+    if (!key) continue; // recorded below, not notified
     console.log(`BARU (${n.keys.join("+")}): ${n.price} yen`); // no title or link: Actions logs of a public repo are public
-    const e = era(productOf(n.keys[0]), n.name);
+    const e = era(productOf(key), n.name);
     const names = n.keys.map((k) => productOf(k).name).join(" + ");
     await notify({ title: `${withLabel(`${names} baru`, e)}: ${rp(n.price, rate)}`, message: lines(n.name, rateLine(rate)), url: n.url, image: n.thumb, tags: [e.tag] });
   }
