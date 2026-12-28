@@ -254,9 +254,18 @@ async function getTargets() {
 const productOf = (key) => PRODUCTS.find((p) => p.key === key);
 
 // ---------- ntfy ----------
+// A tap on a phone notification opens the radar on that item; the button still opens the listing.
+const RADAR = "https://ghilmanramaputra.github.io/AN-APG-71/";
+function radarLink(url, title, message, image) {
+  const m = String(url).match(/^https:\/\/(?:jp\.mercari\.com\/(item|shops\/product)|(?:page\.)?auctions\.yahoo\.co\.jp\/(?:jp\/)?(auction)|paypayfleamarket\.yahoo\.co\.jp\/(item))\/([A-Za-z0-9]{5,40})/);
+  if (!m) return /^https:\/\/(jp\.mercari\.com|auctions\.yahoo\.co\.jp|paypayfleamarket\.yahoo\.co\.jp)\/search/.test(url) ? RADAR : url;
+  const kind = m[1] === "shops/product" ? "shop" : m[1] ? "mercari" : m[2] || "flea";
+  return RADAR + "#" + new URLSearchParams({ l: kind + "/" + m[4], t: title || "", m: String(message || "").slice(0, 200), i: image || "" });
+}
+
 async function notify({ title, message, url, image, tags = ["racing_car"], priority = 4 }) {
   const payload = { topic: NTFY_TOPIC, title, message, priority, tags };
-  if (url) { payload.click = url; payload.actions = [{ action: "view", label: "Buka listing", url }]; }
+  if (url) { payload.click = radarLink(url, title, message, image); payload.actions = [{ action: "view", label: "Buka listing", url }]; }
   if (image) payload.attach = image;
   const r = await fetch("https://ntfy.sh", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
   if (!r.ok) console.log(`ntfy HTTP ${r.status}`);
